@@ -1,0 +1,11 @@
+{
+  "name": "radisson-geo-optimizer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python3 run.py --dashboard",
+    "start": "python3 run.py --dashboard",
+    "dashboard": "python3 run.py --dashboard"
+  }
+}

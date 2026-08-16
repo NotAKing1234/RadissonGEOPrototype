@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
+import sys
 import urllib.parse
 from datetime import datetime
 from pathlib import Path
@@ -394,6 +396,38 @@ def advance(skip_scrape: bool = False) -> int:
     return 0
 
 
+def launch_dashboard() -> int:
+    import time
+
+    server_script = ROOT / "dashboard" / "server.py"
+    if not server_script.exists():
+        print(f"Error: Dashboard server script not found at {server_script}")
+        return 1
+
+    print("Starting Radisson GEO Optimizer Dashboard...")
+    print("  Backend API:  http://127.0.0.1:8787")
+    print("  Frontend UI: http://127.0.0.1:5173/")
+    
+    backend_proc = subprocess.Popen([sys.executable, str(server_script)])
+    time.sleep(0.5)
+    
+    try:
+        frontend_proc = subprocess.Popen(
+            ["npm", "--prefix", "dashboard", "run", "dev", "--", "--host", "127.0.0.1"],
+            cwd=str(ROOT),
+        )
+        print("\nBoth servers are running. Press Ctrl+C to stop.\n")
+        frontend_proc.wait()
+    except KeyboardInterrupt:
+        print("\nStopping servers...")
+    finally:
+        if 'frontend_proc' in locals() and frontend_proc.poll() is None:
+            frontend_proc.terminate()
+        if backend_proc.poll() is None:
+            backend_proc.terminate()
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Radisson GEO Optimizer DB-backed runner.")
     parser.add_argument("--init", action="store_true", help="Initialize the next run in SQLite.")
@@ -404,12 +438,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dry-run", action="store_true", help="Validate DB status without mutating run phase.")
     parser.add_argument("--smoke", action="store_true", help="Run completed-run smoke checks against the active/latest run.")
     parser.add_argument("--run-id", help="Run ID for --smoke.")
+    parser.add_argument("--dashboard", "--serve", action="store_true", help="Start both backend API and frontend dev servers.")
     return parser
 
 
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if args.dashboard:
+        return launch_dashboard()
     if args.init or args.run:
         return init_run()
     if args.status or args.dry_run:
